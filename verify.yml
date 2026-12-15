@@ -16,11 +16,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/checkout@v7
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Confirm Node.js major version
+        run: node -e "const major = process.versions.node.split('.')[0]; if (major !== '26') { console.error('Expected Node.js 26, found ' + process.version); process.exit(1); } console.log('Using ' + process.version);"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Typecheck and build

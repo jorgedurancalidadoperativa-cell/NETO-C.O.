@@ -4,13 +4,46 @@ import { requireRole } from "@/lib/session";
 import { badRequest, serverError, unauthorized } from "@/lib/http";
 export const runtime = "nodejs";
 
+/**
+ * Returns the employee's most recent conversation, creating one when needed.
+ * Each query result remains in its own constant so TypeScript never widens a
+ * mutable variable into a union of unrelated Neon result shapes.
+ */
+async function getOrCreateConversationId(
+  db: ReturnType<typeof getDb>,
+  employeeId: string,
+): Promise<string> {
+  const existingRows = await db`
+    SELECT id
+    FROM conversations
+    WHERE employee_id = ${employeeId}::uuid
+    ORDER BY updated_at DESC
+    LIMIT 1
+  `;
+
+  const existing = existingRows[0];
+  if (existing?.id) return String(existing.id);
+
+  const createdRows = await db`
+    INSERT INTO conversations(employee_id)
+    VALUES (${employeeId}::uuid)
+    RETURNING id
+  `;
+
+  const created = createdRows[0];
+  if (!created?.id) {
+    throw new Error("No se pudo crear la conversación del colaborador.");
+  }
+
+  return String(created.id);
+}
+
 export async function GET() {
   const employee = await requireRole("employee");
   if (!employee) return unauthorized();
   try {
     const db = getDb();
-    let conv = await db`SELECT id FROM conversations WHERE employee_id = ${employee.sub}::uuid ORDER BY updated_at DESC LIMIT 1`;
-    if (!conv.length) conv = await db`INSERT INTO conversations(employee_id) VALUES (${employee.sub}::uuid) RETURNING id`;
+    const conversationId = await getOrCreateConversationId(db, employee.sub);
     const rows = await db`
       SELECT m.id, m.sender_type, m.content, m.created_at,
         COALESCE(
@@ -20,11 +53,11 @@ export async function GET() {
       FROM messages m
       LEFT JOIN message_documents md ON md.message_id = m.id
       LEFT JOIN documents d ON d.id = md.document_id AND d.status = 'active' AND d.is_current = true
-      WHERE m.conversation_id = ${conv[0].id}::uuid
+      WHERE m.conversation_id = ${conversationId}::uuid
       GROUP BY m.id
       ORDER BY m.created_at ASC LIMIT 100
     `;
-    return NextResponse.json({ conversationId: conv[0].id, messages: rows });
+    return NextResponse.json({ conversationId, messages: rows });
   } catch (error) { return serverError(error); }
 }
 
@@ -36,9 +69,7 @@ export async function POST(request: NextRequest) {
     const { message } = await request.json();
     const text = String(message ?? "").trim().slice(0,1500);
     if (!text) return badRequest("Escribe un mensaje.");
-    let conv = await db`SELECT id FROM conversations WHERE employee_id = ${employee.sub}::uuid ORDER BY updated_at DESC LIMIT 1`;
-    if (!conv.length) conv = await db`INSERT INTO conversations(employee_id) VALUES (${employee.sub}::uuid) RETURNING id`;
-    const conversationId = String(conv[0].id);
+    const conversationId = await getOrCreateConversationId(db, employee.sub);
     await db`INSERT INTO messages(conversation_id, sender_type, content) VALUES (${conversationId}::uuid, 'employee', ${text})`;
 
     const documents = await db`
