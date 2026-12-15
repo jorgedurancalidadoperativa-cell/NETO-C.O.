@@ -56,7 +56,7 @@ Para una base nueva, ejecuta `db/schema.sql`. Para una base creada con la versi�
 1. Usa Node.js `26.x` (`.nvmrc` y `engines.node` están fijados a esa versión).
 2. Instala dependencias con `npm install`.
 3. Ejecuta `npm audit`.
-4. Ejecuta `npm run verify`; incluye pruebas de acceso, control de regresiones, TypeScript y build de producción.
+4. Ejecuta `npm run verify`; incluye pruebas de acceso, control de imports/dependencias, TypeScript y build de producción.
 5. Configura las variables de entorno descritas arriba.
 6. Ejecuta `npm run dev`.
 7. Los colaboradores ingresan desde `/` con su número activo; el administrador usa `/admin` con `01180069`.
@@ -73,4 +73,12 @@ numero_empleado,nombre_completo,region,tienda,puesto
 
 ## Compatibilidad y control de calidad
 
-`bcryptjs` permanece en `package.json` solamente como salvaguarda temporal para que un archivo heredado de un repositorio sobrescrito de forma parcial no provoque el error de bundling `Can't resolve 'bcryptjs'`. Ninguna ruta activa lo importa. `scripts/check-admin-auth.cjs` lo verifica. El endpoint legado `/api/admin/setup` está presente como respuesta 410 sin importaciones de bcrypt.
+`bcryptjs` permanece en `dependencies` como salvaguarda temporal frente a una ruta heredada que todavía pudiera importarlo después de una sincronización parcial. La ruta actual `/api/admin/setup` devuelve HTTP 410 y no importa ese paquete. `scripts/check-admin-auth.cjs` verifica el contrato de acceso administrativo.
+
+Además, `scripts/check-build-integrity.cjs` analiza los imports estáticos del código con el parser de TypeScript. En `prebuild` vuelve a comprobar la política administrativa y exige que los paquetes externos estén declarados directamente en `package.json` y que TypeScript pueda resolverlos después de instalar dependencias. Así se detectan referencias sin paquete antes de iniciar webpack/Next.
+
+GitHub Actions ejecuta Node 26, instalación, chequeo de imports, `npm audit`, pruebas, tipado y compilación. El workflow se incluye en `.github/workflows/verify.yml`.
+
+**Lockfile:** la base recibida no contiene `package-lock.json`. No se generó aquí porque el entorno no pudo resolver `registry.npmjs.org`. Por ahora se usa `npm install`; cuando se genere `package-lock.json` desde un entorno con acceso al registro, debe versionarse y después cambiar el workflow y las instalaciones de despliegue a `npm ci` para fijar exactamente el árbol de dependencias.
+
+El aviso de npm `Unknown env config "cache-dir"` visto en un build anterior no causó el fallo de compilación; no está definido en el `.npmrc` del proyecto y debe corregirse en la configuración de entorno de Vercel si persiste.
