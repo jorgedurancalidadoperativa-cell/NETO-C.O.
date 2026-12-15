@@ -13,6 +13,11 @@ export async function POST(request: NextRequest) {
     const employeeNumber = String(body.employeeNumber ?? "").trim().replace(/\s+/g, "");
     if (!employeeNumber || employeeNumber.length > 32) return badRequest("Ingresa tu número de empleado.");
 
+    const adminRows = await db`SELECT id FROM app_admins WHERE employee_number = ${employeeNumber} AND status = 'active' LIMIT 1`;
+    if (adminRows.length) {
+      return NextResponse.json({ error: "Este número tiene acceso administrativo. Ingresa desde /admin." }, { status: 403 });
+    }
+
     const ip = (request.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
     const attemptKey = `employee:${createHash("sha256").update(ip).digest("hex")}`;
     const currentAttempt = await db`SELECT blocked_until FROM login_attempts WHERE attempt_key = ${attemptKey} LIMIT 1`;

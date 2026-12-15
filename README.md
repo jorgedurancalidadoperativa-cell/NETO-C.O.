@@ -77,3 +77,12 @@ La revisión del despliegue detectó que una entrega anterior no había incorpor
 La base de datos Neon `netoco` y el bucket privado `netoco-documentos` ya fueron creados en la cuenta conectada. Proyecto Neon: `flat-water-49539434`; rama principal: `br-late-sound-beeod0zx`; endpoint S3: `https://br-late-sound-beeod0zx.storage.c-9.us-east-2.aws.neon.tech`. El frontend y las rutas API están preparados. La publicación en Vercel requiere permisos de creación de proyecto y configuración de variables secretas; la cuenta conectada rechazó la creación de un nuevo proyecto con HTTP 403. Por ello, esta carpeta contiene el código fuente y no debe confundirse con una app ya publicada.
 
 La búsqueda actual es por metadatos y texto completo de documentos. La integración de un modelo generativo de pago no está activada: DEMIAN entrega únicamente archivos encontrados en la biblioteca vigente.
+
+
+## Ajustes de interfaz y acceso administrativo
+
+- La ilustración principal de DEMIAN usa `public/images/demian-avatar.png`, un recorte cuadrado de rostro y torso, dentro de un contenedor circular con `overflow: hidden`; los avatares pequeños del chat conservan el recurso original.
+- El primer administrador se activa desde `/admin` con número de empleado, nombre completo y contraseña de al menos 12 caracteres. El correo es opcional. El identificador reservado `01180069` aparece precargado en el formulario de configuración inicial.
+- El acceso administrativo acepta número de empleado o correo electrónico más contraseña. El número no basta por sí solo para entrar.
+- La tabla `app_admins` requiere la migración `db/migrations/001_admin_employee_number.sql` antes de desplegar estos cambios. Esta migración agrega `employee_number`, permite correo nulo, crea un índice único parcial y permite distinguir cuentas de configuración pendientes.
+- Los administradores se mantienen separados del padrón de colaboradores; su número no se registra automáticamente en `employees`. La cuenta reservada solo queda habilitada después de que el titular complete la configuración con `ADMIN_SETUP_KEY` y defina su contraseña.

@@ -95,7 +95,7 @@ export default function HomePage() {
       </header>
       <section className="login-content">
         <div className="demian-intro">
-          <div className="avatar-halo"><img src="/images/demian.png" alt="DEMIAN, asistente de Calidad Operativa" /></div>
+          <div className="avatar-halo"><img src="/images/demian-avatar.png" alt="DEMIAN, asistente de Calidad Operativa" /></div>
           <div className="intro-label"><span className="status-dot" /> ASISTENTE INTELIGENTE</div>
           <h1>Hola, soy <span>DEMIAN</span></h1>
           <p>Tu centro de documentos, formatos y herramientas de Calidad Operativa.</p>

@@ -35,3 +35,18 @@ Fecha de preparación: 15 de diciembre de 2026.
 5. El usuario pidió un número de repeticiones extremadamente superior a cualquier validación razonable. No se afirma haber ejecutado esa cantidad. Se ejecutaron comprobaciones reales, repetibles y documentadas, dentro de los límites del entorno.
 
 **Criterio de liberación:** no marcar producción como lista hasta que GitHub Actions y un despliegue Preview/Production de Vercel terminen correctamente con Node 26 y el resultado `READY`.
+
+
+## Cambio de avatar y autenticación administrativa
+
+- Avatar principal recortado en un recurso cuadrado y contenido en el círculo por CSS; no modifica avatares del chat.
+- Administrador: ahora tiene identificador por número de empleado y contraseña, y la creación inicial usa la ruta `/api/admin/setup` cuando no hay administradores.
+- Antes de desplegar, ejecutar en Neon la migración `db/migrations/001_admin_employee_number.sql`.
+- No se ha creado aún ningún registro administrativo en producción: falta confirmar el nombre completo del titular del número `01180069` y aplicar la migración en la base activa.
+
+
+## Estado de cuenta administrativa reservada
+
+- Neon contiene el identificador administrativo `01180069` como cuenta pendiente de configuración, separada de `employees`.
+- La cuenta no permite iniciar sesión hasta establecer nombre y contraseña mediante `/admin` con `ADMIN_SETUP_KEY`.
+- Al completar el formulario se establece `setup_pending=false` y se activa el acceso administrador.

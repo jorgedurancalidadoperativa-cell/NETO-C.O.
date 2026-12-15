@@ -9,16 +9,23 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   try {
     const db = getDb();
-    const { email, password } = await request.json();
-    if (!email || typeof password !== "string") return badRequest("Ingresa correo y contraseña.");
-    const normalizedEmail = String(email).trim().toLowerCase();
+    const body = await request.json();
+    const identifier = String(body.identifier ?? body.email ?? "").trim();
+    const password = body.password;
+    if (!identifier || typeof password !== "string") return badRequest("Ingresa tu número de empleado o correo y contraseña.");
+
+    const normalizedIdentifier = /^\d+$/.test(identifier) ? identifier : identifier.toLowerCase();
+    const isEmployeeNumber = /^\d+$/.test(normalizedIdentifier);
     const ip = (request.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
-    const attemptKey = `admin:${createHash("sha256").update(`${ip}|${normalizedEmail}`).digest("hex")}`;
+    const attemptKey = `admin:${createHash("sha256").update(`${ip}|${normalizedIdentifier}`).digest("hex")}`;
     const attempt = await db`SELECT blocked_until FROM login_attempts WHERE attempt_key = ${attemptKey} LIMIT 1`;
     if (attempt.length && attempt[0].blocked_until && new Date(String(attempt[0].blocked_until)).getTime() > Date.now()) {
       return NextResponse.json({ error: "Demasiados intentos. Espera 15 minutos y vuelve a intentar." }, { status: 429 });
     }
-    const rows = await db`SELECT id, email, full_name, password_hash FROM app_admins WHERE email = ${normalizedEmail} AND status = 'active' LIMIT 1`;
+
+    const rows = isEmployeeNumber
+      ? await db`SELECT id, employee_number, email, full_name, password_hash FROM app_admins WHERE employee_number = ${normalizedIdentifier} AND status = 'active' AND setup_pending = false LIMIT 1`
+      : await db`SELECT id, employee_number, email, full_name, password_hash FROM app_admins WHERE email = ${normalizedIdentifier} AND status = 'active' AND setup_pending = false LIMIT 1`;
     const valid = rows.length > 0 && await bcrypt.compare(password, String(rows[0].password_hash));
     if (!valid) {
       await db`
@@ -32,9 +39,12 @@ export async function POST(request: NextRequest) {
       `;
       return NextResponse.json({ error: "Credenciales incorrectas." }, { status: 401 });
     }
+
     await db`DELETE FROM login_attempts WHERE attempt_key = ${attemptKey}`;
-    const admin = rows[0] as { id: string; email: string; full_name: string };
-    await createSession({ sub: admin.id, role: "admin", name: admin.full_name, email: admin.email });
-    return NextResponse.json({ ok: true, admin: { name: admin.full_name, email: admin.email } });
-  } catch (error) { return serverError(error); }
+    const admin = rows[0] as { id: string; employee_number: string | null; email: string | null; full_name: string };
+    await createSession({ sub: admin.id, role: "admin", name: admin.full_name, employeeNumber: admin.employee_number ?? undefined, email: admin.email ?? undefined });
+    return NextResponse.json({ ok: true, admin: { name: admin.full_name, employeeNumber: admin.employee_number, email: admin.email } });
+  } catch (error) {
+    return serverError(error);
+  }
 }
