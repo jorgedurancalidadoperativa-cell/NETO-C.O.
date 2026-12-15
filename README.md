@@ -41,15 +41,16 @@ Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las
 
 ## Primer arranque
 
-1. En un entorno con acceso al registro npm, instala dependencias con `npm install`; esto genera `package-lock.json`. Conserva ese archivo en Git para que Vercel pueda hacer instalaciones reproducibles.
+1. En un entorno con acceso al registro npm, instala dependencias con `npm install`; conserva `package-lock.json` en Git cuando esté generado.
 2. Ejecuta `npm audit` y corrige cualquier vulnerabilidad que reporte.
-3. Ejecuta `npm run typecheck` y `npm run build`; no despliegues hasta que ambos terminen correctamente.
-4. Configura las variables de entorno descritas arriba.
-5. Ejecuta `npm run dev`.
-6. Abre `/admin` y crea el único administrador inicial usando `ADMIN_SETUP_KEY`.
-7. Importa el padrón de colaboradores desde CSV. Encabezados requeridos: `numero_empleado,nombre_completo`. Opcionales: `region,tienda,puesto`.
-8. Carga los documentos y agrega descripciones y etiquetas para mejorar la búsqueda de DEMIAN.
-9. Los colaboradores ingresan desde `/` con su número de empleado activo.
+3. Ejecuta `npm run verify`; este comando ejecuta primero `npm run typecheck` y después `npm run build`. No despliegues hasta que ambos terminen correctamente.
+4. Cada Pull Request y cada push a `main` ejecutan la misma validación mediante GitHub Actions (`.github/workflows/verify.yml`).
+5. Configura las variables de entorno descritas arriba.
+6. Ejecuta `npm run dev`.
+7. Abre `/admin` y crea el único administrador inicial usando `ADMIN_SETUP_KEY`.
+8. Importa el padrón de colaboradores desde CSV. Encabezados requeridos: `numero_empleado,nombre_completo`. Opcionales: `region,tienda,puesto`.
+9. Carga los documentos y agrega descripciones y etiquetas para mejorar la búsqueda de DEMIAN.
+10. Los colaboradores ingresan desde `/` con su número de empleado activo.
 
 ## Verificación del padrón CSV
 
@@ -61,9 +62,14 @@ numero_empleado,nombre_completo,region,tienda,puesto
 100246,Carlos Pérez,Veracruz Sur,Potrerillo,Cajero
 ```
 
-## Verificación técnica de esta entrega
+## Corrección de compilación y control de calidad
 
-Se actualizaron Next.js y React a versiones que incluyen correcciones de seguridad. En el entorno de preparación no fue posible descargar paquetes desde `registry.npmjs.org` por un error de resolución DNS (`EAI_AGAIN`); por eso, aquí no se pudo generar `package-lock.json`, ejecutar `npm audit`, completar `npm install` ni validar `npm run typecheck`/`npm run build`. La sintaxis de los 22 archivos TypeScript se revisó sin errores. La instalación y compilación siguen pendientes de validación en un entorno con conectividad al registro npm.
+- El cliente Neon se tipa explícitamente con `neon<false, false>` y se configura con `arrayMode: false` y `fullResults: false`. De este modo, las consultas devuelven filas como arreglos de objetos; el tipo no se ensancha a la unión que incluye `FullQueryResults`.
+- Node queda fijado a la línea `24.x` para evitar el rango abierto `>=22` que Vercel advirtió en el build.
+- `npm run verify` ejecuta el chequeo de TypeScript y la compilación de producción.
+- GitHub Actions ejecuta `npm run verify` en cada Pull Request hacia `main` y en cada push a `main`.
+
+La compilación reportada desde Vercel compiló el bundle, pero se detuvo en la fase de tipos por `previous.length` en `confirm/route.ts`. La corrección está centralizada en `src/lib/db.ts`, por lo que tipa de forma consistente todas las rutas que consumen el cliente Neon. La validación integral aún debe completarse en un runner con acceso al registro npm; el entorno local de esta sesión no pudo resolver `registry.npmjs.org` y no permitió instalar dependencias. No se declara como aprobada una compilación que no se pudo ejecutar.
 
 ## Estado y límites
 
