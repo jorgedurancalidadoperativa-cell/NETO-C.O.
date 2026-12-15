@@ -40,7 +40,7 @@ Aplicación web PWA independiente para Calidad Operativa. DEMIAN es el asistente
 
 ## Variables de entorno
 
-Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las mismas variables en el entorno del proyecto:
+Para ejecución local, copia `.env.example` a `.env.local` cuando el archivo de plantilla esté presente. Si tu copia del repositorio no incluye `.env.example`, crea `.env.local` con las variables indicadas abajo. **`.env.example` es documentación opcional y nunca es requisito para compilar o desplegar en Vercel.** En Vercel, configura estas variables en el entorno del proyecto:
 
 - `DATABASE_URL`: cadena privada de conexión Neon a la base `netoco`.
 - `SESSION_SECRET`: valor aleatorio de al menos 32 caracteres.

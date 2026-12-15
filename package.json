@@ -8,15 +8,16 @@
   "scripts": {
     "dev": "next dev",
     "preinstall": "node scripts/assert-node-version.cjs",
-    "prebuild": "node scripts/assert-node-version.cjs && node scripts/check-admin-auth.cjs && node scripts/check-build-integrity.cjs",
+    "prebuild": "node scripts/assert-node-version.cjs && node scripts/test-admin-auth-check.cjs && node scripts/check-admin-auth.cjs && node scripts/check-build-integrity.cjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/assert-node-version.cjs && npm run test:admin-access && npm run check:admin-auth && npm run test:build-integrity && npm run check:build-integrity && npm run typecheck && npm run build",
+    "verify": "node scripts/assert-node-version.cjs && npm run test:admin-access && npm run test:admin-auth-check && npm run check:admin-auth && npm run test:build-integrity && npm run check:build-integrity && npm run typecheck && npm run build",
     "test:admin-access": "node scripts/test-admin-access.cjs",
     "check:admin-auth": "node scripts/check-admin-auth.cjs",
     "check:build-integrity": "node scripts/check-build-integrity.cjs",
-    "test:build-integrity": "node scripts/test-build-integrity.cjs"
+    "test:build-integrity": "node scripts/test-build-integrity.cjs",
+    "test:admin-auth-check": "node scripts/test-admin-auth-check.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",

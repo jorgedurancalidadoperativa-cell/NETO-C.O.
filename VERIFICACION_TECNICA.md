@@ -3,7 +3,8 @@
 ## Base de esta entrega
 
 - Proyecto base: `NETO_CO_DOS_CORRECCIONES_NODE26.zip`, correspondiente a la línea `V.1.1-1`.
-- Commit de GitHub revisado como base: `72afdbe1091bd6102f718e1cd9d05c374cf6ff71`.
+- Commit base de la línea V.1.1-1: `72afdbe1091bd6102f718e1cd9d05c374cf6ff71`.
+- HEAD de GitHub revisado después del último mensaje: `b4957d8fd358511518fbe7637ef86a774d40d768`. El commit posterior `b4957d8` no aporta diferencias de archivos respecto de `9aaedbe`; las rutas clave de inicio de sesión y pantalla administrativa coinciden por SHA de blob.
 - Se conservan Next.js 15.5.29, React 19.1.10, Node.js 26.x, Neon, PWA, almacenamiento privado, biblioteca de documentos, chat, avatar DEMIAN dentro del círculo y acceso administrativo por el número reservado `01180069`.
 - No se cambió el esquema de Neon ni se ejecutaron migraciones en esta entrega.
 
@@ -16,11 +17,13 @@ En la base más reciente, `package.json` declara `bcryptjs` y la ruta antigua `/
 ## Cambios de esta rama de trabajo
 
 - Rama prevista: `fix/vercel-build-integrity`.
-- `prebuild` comprueba Node 26, vuelve a validar la política administrativa sin contraseña/correo y ejecuta `scripts/check-build-integrity.cjs` antes de `next build`.
+- `prebuild` comprueba Node 26, ejecuta la prueba de regresión del verificador administrativo, vuelve a validar la política administrativa sin contraseña/correo y ejecuta `scripts/check-build-integrity.cjs` antes de `next build`.
 - El verificador inspecciona imports ESM, CommonJS, dinámicos y de tipos en los archivos de código del proyecto.
 - Los imports npm deben estar declarados directamente en `dependencies`, `devDependencies`, `optionalDependencies` o `peerDependencies`.
 - Con dependencias instaladas, el verificador exige que TypeScript resuelva cada paquete. También valida imports locales, aliases configurados y módulos integrados de Node.
 - `scripts/test-build-integrity.cjs` prueba escenarios de dependencia válida, dependencia solo transitiva/no declarada, paquete declarado pero ausente, alias TypeScript y módulo integrado.
+- `scripts/check-admin-auth.cjs` trata `.env.example` como archivo opcional porque no está versionado en el repositorio que clona Vercel; si existe, sigue rechazando `ADMIN_SETUP_KEY`.
+- `scripts/test-admin-auth-check.cjs` ejecuta el checker como proceso Node real desde una copia temporal sin `.env.example`, replica el caso exacto que falló en Vercel y prueba plantillas válida y heredada.
 - GitHub Actions utiliza SHAs completos para `actions/checkout` y `actions/setup-node`; la matriz ejecuta Node 26, instala dependencias, valida imports, ejecuta `npm audit`, pruebas, typecheck y build.
 - Se conserva el endpoint de setup como stub 410 y el login administrativo por número.
 
@@ -30,10 +33,11 @@ En la base más reciente, `package.json` declara `bcryptjs` y la ruta antigua `/
 |---|---|---|
 | `scripts/check-admin-auth.cjs` | APROBADO | UI/API/schema number-only; setup HTTP 410; no imports bcryptjs en `src` |
 | `scripts/test-admin-access.cjs` | APROBADO | 110,018 aserciones de la lógica real aislada del login |
-| `scripts/check-build-integrity.cjs --manifest-only` | APROBADO | 31 archivos de código y 81 imports estáticos; dependencias npm presentes en el manifiesto |
+| `scripts/test-admin-auth-check.cjs` | APROBADO | Ejecución CLI real sin `.env.example`; plantilla válida; rechazo de `ADMIN_SETUP_KEY` heredada |
+| `scripts/check-build-integrity.cjs --manifest-only` | APROBADO | 32 archivos de código y 86 imports estáticos; dependencias npm presentes en el manifiesto |
 | `scripts/test-build-integrity.cjs` | APROBADO | Fixtures positivos/negativos para paquete declarado/instalado, dependencia ausente, alias y builtin |
 | JSON de `package.json` | APROBADO | Sintaxis y scripts verificados |
-| Integridad del ZIP nuevo | Pendiente de empaquetado final | Se verificará con `unzip -t` y SHA-256 antes de entregar |
+| Integridad del ZIP | Pendiente de empaquetado final | Se verificará con `unzip -t` y SHA-256 antes de entregar |
 
 ## Controles que no se declaran aprobados
 
