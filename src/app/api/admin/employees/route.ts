@@ -37,6 +37,20 @@ export async function POST(request: NextRequest) {
       };
     }).filter((item: { employee_number: string; full_name: string }) => item.employee_number && item.full_name);
     if (!normalized.length) return badRequest("No se encontraron filas válidas con número y nombre de empleado.");
+    const adminNumberConflicts = await db`
+      SELECT a.employee_number
+      FROM app_admins AS a
+      WHERE a.status = 'active'
+        AND EXISTS (
+          SELECT 1
+          FROM jsonb_to_recordset(${JSON.stringify(normalized)}::jsonb) AS x(employee_number text)
+          WHERE x.employee_number = a.employee_number
+        )
+      LIMIT 1
+    `;
+    if (adminNumberConflicts.length) {
+      return badRequest("El número de empleado del administrador está reservado y no puede registrarse como colaborador.");
+    }
     await db`
       INSERT INTO employees(employee_number, full_name, region, store_or_area, position, status)
       SELECT x.employee_number, x.full_name, x.region, x.store_or_area, x.position, COALESCE(x.status, (SELECT e.status FROM employees e WHERE e.employee_number = x.employee_number), 'active')

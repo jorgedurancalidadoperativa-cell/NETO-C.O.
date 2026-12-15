@@ -12,13 +12,15 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/assert-node-version.cjs && npm run check:admin-auth && npm run typecheck && npm run build",
-    "check:admin-auth": "node scripts/verify-admin-access.cjs"
+    "verify": "node scripts/assert-node-version.cjs && npm run test:admin-access && npm run check:admin-auth && npm run typecheck && npm run build",
+    "test:admin-access": "node scripts/test-admin-access.cjs",
+    "check:admin-auth": "node scripts/check-admin-auth.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",
     "@aws-sdk/s3-request-presigner": "^3.900.0",
     "@neondatabase/serverless": "^1.2.2",
+    "bcryptjs": "^3.0.2",
     "jose": "^6.1.0",
     "lucide-react": "^0.468.0",
     "next": "15.5.29",

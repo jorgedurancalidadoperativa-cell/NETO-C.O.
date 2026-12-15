@@ -1,4 +1,5 @@
--- NETO C.O. migration: add a dedicated administrator employee-number identifier.
+-- Legacy-compatible migration: add the dedicated admin employee identifier.
+-- Does not create a password/email-based admin flow.
 ALTER TABLE public.app_admins
   ADD COLUMN IF NOT EXISTS employee_number varchar(32);
 

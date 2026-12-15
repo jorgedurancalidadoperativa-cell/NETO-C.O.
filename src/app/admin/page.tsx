@@ -34,7 +34,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [hasAdmin, setHasAdmin] = useState(false);
   const [admin, setAdmin] = useState<{ name: string; employeeNumber?: string | null } | null>(null);
-  const [adminEmployeeNumber, setAdminEmployeeNumber] = useState("01180069");
+  const [adminLoginNumber, setAdminLoginNumber] = useState("01180069");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"documents" | "employees">("documents");
@@ -71,12 +71,12 @@ export default function AdminPage() {
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ employeeNumber: adminEmployeeNumber }),
+        body: JSON.stringify({ employeeNumber: adminLoginNumber }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Número de empleado no autorizado.");
-      setAdmin(data.admin); setHasAdmin(true); await loadData();
-    } catch (err) { setError(err instanceof Error ? err.message : "No se pudo validar el número de empleado."); }
+      if (!response.ok) throw new Error(data.error || "No se pudo validar el acceso.");
+      setAdmin(data.admin); await loadData();
+    } catch (err) { setError(err instanceof Error ? err.message : "Error de acceso."); }
     finally { setBusy(false); }
   }
 
@@ -141,12 +141,28 @@ export default function AdminPage() {
         <span className="brand-sub">PANEL DE ADMINISTRACIÓN</span>
         <h1>Acceso administrativo</h1>
         <p>Ingresa únicamente con tu número de empleado autorizado.</p>
-        {hasAdmin ? <form onSubmit={authSubmit} className="admin-auth-form">
-          <label className="field-label">Número de empleado</label>
-          <input className="glass-input" value={adminEmployeeNumber} onChange={e => setAdminEmployeeNumber(e.target.value.replace(/\s/g, "").slice(0, 32))} inputMode="numeric" pattern="[0-9]{5,32}" maxLength={32} required placeholder="01180069" autoComplete="off" aria-label="Número de empleado"/>
+        <form onSubmit={authSubmit} className="admin-auth-form">
+          <label className="field-label" htmlFor="admin-employee-number">Número de empleado</label>
+          <input
+            id="admin-employee-number"
+            className="glass-input"
+            type="text"
+            value={adminLoginNumber}
+            onChange={e => setAdminLoginNumber(e.target.value.replace(/\s/g, ""))}
+            inputMode="numeric"
+            pattern="[0-9]{5,32}"
+            maxLength={32}
+            required
+            placeholder="01180069"
+            autoComplete="off"
+          />
           {error && <div className="error-note">{error}</div>}
-          <button className="primary-button blue-button" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18}/> : <ShieldCheck size={18}/>} Entrar al panel</button>
-        </form> : <div className="error-note">No hay una cuenta administradora habilitada. El número debe ser registrado previamente en el sistema por el responsable técnico.</div>}
+          {!hasAdmin && <div className="error-note">No hay una cuenta administrativa activa. Contacta al responsable de NETO C.O.</div>}
+          <button className="primary-button blue-button" disabled={busy || !hasAdmin}>
+            {busy ? <LoaderCircle className="spin" size={18}/> : <ShieldCheck size={18}/>} Entrar al panel
+          </button>
+        </form>
+        <small className="admin-warning">Acceso exclusivo para números registrados como administradores.</small>
       </section>
     </main>
   );
