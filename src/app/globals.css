@@ -153,6 +153,7 @@ select.glass-input { color-scheme: dark; }
 .admin-heading { padding: 27px 0 19px; }
 .admin-heading h1 { font: 600 28px 'Space Grotesk', sans-serif; letter-spacing: -.04em; margin: 10px 0 4px; }
 .admin-heading p { color: var(--muted); font-size: 12px; margin: 0; }
+.temporary-admin-banner { padding: 10px 13px; margin: 0 0 15px; border: 1px solid rgba(255,170,94,.32); border-radius: 12px; background: rgba(255,121,0,.08); color: #F4C49B; font-size: 11px; line-height: 1.45; }
 .admin-tabs { display: flex; gap: 8px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 18px; }
 .admin-tabs button { display: flex; align-items: center; gap: 7px; padding: 12px 15px; font-size: 12px; color: #8493A8; background: transparent; border: 0; border-bottom: 2px solid transparent; }
 .admin-tabs button.active { color: #DCEBFF; border-bottom-color: #2684FF; text-shadow: 0 0 15px rgba(20,91,255,.45); }

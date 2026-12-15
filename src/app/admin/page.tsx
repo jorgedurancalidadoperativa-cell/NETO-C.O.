@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileText, LoaderCircle, LogOut, Plus, ShieldCheck, Upload, Users, X } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, FileText, LoaderCircle, Plus, ShieldCheck, Upload, Users, X } from "lucide-react";
 
 type Employee = { id: string; employee_number: string; full_name: string; region?: string; store_or_area?: string; position?: string; status: string };
 type DocumentItem = { id: string; title: string; category: string; file_name: string; version: number; status: string; is_current: boolean };
@@ -32,8 +32,10 @@ function parseCSV(text: string) {
 
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
-  const [admin, setAdmin] = useState<{ name: string; employeeNumber?: string | null } | null>(null);
-  const [adminLoginNumber, setAdminLoginNumber] = useState("01180069");
+  const [admin, setAdmin] = useState<{ name: string; employeeNumber?: string | null }>({
+    name: "Administrador NETO C.O.",
+    employeeNumber: "01180069",
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"documents" | "employees">("documents");
@@ -54,34 +56,36 @@ export default function AdminPage() {
   async function refreshStatus() {
     const response = await fetch("/api/admin/status", { cache: "no-store" });
     const data = await response.json();
-    if (data.authenticated) { setAdmin(data.admin); await loadData(); }
+    if (data.authenticated && data.admin) {
+      setAdmin(data.admin);
+    }
+    // Do not block the admin modules while data endpoints are being checked.
+    void loadData();
   }
+
   async function loadData() {
-    const [e, d] = await Promise.all([fetch("/api/admin/employees"), fetch("/api/admin/documents")]);
-    if (e.ok) setEmployees((await e.json()).employees || []);
-    if (d.ok) setDocuments((await d.json()).documents || []);
-  }
-  useEffect(() => { refreshStatus().catch(err => setError(err.message || "No se pudo conectar." )).finally(() => setLoading(false)); }, []);
-
-  async function authSubmit(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
     try {
-      const response = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ employeeNumber: adminLoginNumber }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        const diagnostic = typeof data.code === "string" ? ` [${data.code}]` : "";
-        throw new Error((data.error || "No se pudo validar el acceso.") + diagnostic);
+      const [e, d] = await Promise.all([
+        fetch("/api/admin/employees", { cache: "no-store" }),
+        fetch("/api/admin/documents", { cache: "no-store" }),
+      ]);
+      if (e.ok) setEmployees((await e.json()).employees || []);
+      if (d.ok) setDocuments((await d.json()).documents || []);
+      if (!e.ok || !d.ok) {
+        setError("El panel está abierto en modo directo temporal, pero la conexión de datos de producción aún no responde. Las listas y acciones pueden estar limitadas.");
       }
-      setAdmin(data.admin); await loadData();
-    } catch (err) { setError(err instanceof Error ? err.message : "Error de acceso."); }
-    finally { setBusy(false); }
+    } catch {
+      setError("El panel está abierto en modo directo temporal, pero no fue posible cargar los datos de producción.");
+    }
   }
 
-  async function logout() { await fetch("/api/auth/logout", { method: "POST" }); setAdmin(null); }
+  useEffect(() => {
+    refreshStatus()
+      .catch(err => setError(err.message || "No se pudo consultar el estado del panel."))
+      .finally(() => setLoading(false));
+  }, []);
+
+
 
   async function addEmployee(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -133,44 +137,11 @@ export default function AdminPage() {
   }
 
   if (loading) return <main className="app-shell center-screen"><LoaderCircle className="spin" size={28}/></main>;
-  if (!admin) return (
-    <main className="admin-login-shell">
-      <a href="/" className="back-link"><ArrowLeft size={15}/> Regresar a NETO C.O.</a>
-      <section className="glass-panel admin-auth-card">
-        <div className="admin-shield"><ShieldCheck size={25}/></div>
-        <div className="brand-lockup"><span className="brand-neto">NETO</span><span className="brand-co">C.O.</span></div>
-        <span className="brand-sub">PANEL DE ADMINISTRACIÓN</span>
-        <h1>Acceso administrativo</h1>
-        <p>Ingresa únicamente con tu número de empleado autorizado.</p>
-        <form onSubmit={authSubmit} className="admin-auth-form">
-          <label className="field-label" htmlFor="admin-employee-number">Número de empleado</label>
-          <input
-            id="admin-employee-number"
-            className="glass-input"
-            type="text"
-            value={adminLoginNumber}
-            onChange={event => setAdminLoginNumber(event.target.value.replace(/\s/g, ""))}
-            inputMode="numeric"
-            pattern="[0-9]{5,32}"
-            maxLength={32}
-            required
-            placeholder="01180069"
-            autoComplete="off"
-          />
-          {error && <div className="error-note">{error}</div>}
-          <button className="primary-button blue-button" disabled={busy || !adminLoginNumber.trim()}>
-            {busy ? <LoaderCircle className="spin" size={18}/> : <ShieldCheck size={18}/>} Entrar al panel
-          </button>
-        </form>
-        <small className="admin-warning">Acceso exclusivo para el número de administrador autorizado.</small>
-      </section>
-    </main>
-  );
-
   return (
     <main className="admin-shell">
-      <header className="admin-topbar"><a href="/" className="brand-lockup compact"><span className="brand-neto">NETO</span><span className="brand-co">C.O.</span></a><div className="admin-user"><span>{admin.name}</span><button className="icon-button" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></header>
+      <header className="admin-topbar"><a href="/" className="brand-lockup compact"><span className="brand-neto">NETO</span><span className="brand-co">C.O.</span></a><div className="admin-user"><span>{admin.name}</span><span className="pill-label blue-pill">ACCESO DIRECTO TEMPORAL</span></div></header>
       <div className="admin-heading"><span className="pill-label blue-pill"><ShieldCheck size={13}/> ADMINISTRACIÓN</span><h1>Centro de control</h1><p>Gestiona el padrón de colaboradores y los documentos vigentes.</p></div>
+      <div className="temporary-admin-banner">Modo directo temporal: la pantalla de inicio de sesión está deshabilitada. Cualquier persona con el enlace puede entrar como administrador.</div>
       <div className="admin-tabs"><button className={tab === "documents" ? "active" : ""} onClick={() => setTab("documents")}><FileText size={17}/> Documentos</button><button className={tab === "employees" ? "active" : ""} onClick={() => setTab("employees")}><Users size={17}/> Colaboradores</button></div>
       {notice && <div className="success-note"><CheckCircle2 size={17}/>{notice}</div>}{error && <div className="error-note admin-error">{error}<button onClick={() => setError("")}><X size={14}/></button></div>}
       {tab === "employees" ? <div className="admin-grid">

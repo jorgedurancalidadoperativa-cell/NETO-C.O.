@@ -95,3 +95,10 @@ La búsqueda actual es por metadatos y texto completo de documentos. La integrac
 - El acceso administrativo no depende de las columnas heredadas `email`, `password_hash` o `setup_pending`; así se evita que una configuración antigua de contraseña bloquee el acceso por número.
 - Los administradores se mantienen separados del padrón de colaboradores; el número `01180069` no se registra en `employees`.
 - **Seguridad:** el acceso por un solo número identifica la cuenta, pero no prueba por sí mismo la identidad de quien lo escribe. Debe mantenerse limitado al entorno y al uso que defina la organización.
+
+## Modo directo administrativo temporal
+
+- Mientras se restablece el inicio de sesión, la ruta principal `/` redirige a `/admin` y la pantalla de acceso se omite.
+- `src/lib/temporary-admin-access.cjs` proporciona la sesión temporal del administrador `01180069`; `src/lib/session.ts` la usa cuando no existe una sesión válida.
+- **Riesgo:** durante este modo, cualquier persona que tenga el enlace público puede utilizar el panel como administrador. No mantener este modo habilitado permanentemente.
+- Para restaurar el acceso normal, cambiar `TEMPORARY_ADMIN_DIRECT_ACCESS_ENABLED` a `false`, restaurar la página inicial de colaboradores y volver a habilitar la pantalla administrativa de acceso.

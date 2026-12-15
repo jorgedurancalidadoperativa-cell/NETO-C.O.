@@ -6,6 +6,9 @@ import {
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { getDatabaseConnectionString } from "@/lib/db";
+const { getTemporaryAdminSession } = require("./temporary-admin-access.cjs") as {
+  getTemporaryAdminSession: () => AppSession | null;
+};
 
 export type AppSession = {
   sub: string;
@@ -87,15 +90,19 @@ export async function createSession(payload: AppSession) {
 export async function readSession(): Promise<AppSession | null> {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
-  if (!token) return null;
+
+  // TEMPORARY: direct admin mode while the production sign-in flow is restored.
+  // This intentionally grants admin access to anyone who can open the app URL.
+  if (!token) return getTemporaryAdminSession();
+
   try {
     const header = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8"));
-    if (header.alg === "EdDSA") return verifyNeonAdminToken(token);
-    if (header.alg !== "HS256") return null;
+    if (header.alg === "EdDSA") return verifyNeonAdminToken(token) ?? getTemporaryAdminSession();
+    if (header.alg !== "HS256") return getTemporaryAdminSession();
     const verified = await jwtVerify(token, key(), { algorithms: ["HS256"] });
     return verified.payload as unknown as AppSession;
   } catch {
-    return null;
+    return getTemporaryAdminSession();
   }
 }
 
