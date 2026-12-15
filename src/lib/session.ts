@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { getDatabaseConnectionString } from "@/lib/db";
 
 export type AppSession = {
   sub: string;
@@ -11,21 +12,18 @@ export type AppSession = {
 };
 
 const COOKIE_NAME = "netoco_session";
+const SESSION_SECRET_KEYS = ["SESSION_SECRET", "AUTH_SECRET", "NEXTAUTH_SECRET", "JWT_SECRET"] as const;
 
 function key() {
-  const configuredSecret = process.env.SESSION_SECRET?.trim();
-  if (configuredSecret && configuredSecret.length >= 32) {
-    return new TextEncoder().encode(configuredSecret);
+  for (const name of SESSION_SECRET_KEYS) {
+    const value = process.env[name]?.trim();
+    if (value && value.length >= 32) return new TextEncoder().encode(value);
   }
 
-  // Backward-compatible fallback for deployments where SESSION_SECRET was not
-  // configured. DATABASE_URL is already a server-only high-entropy credential;
-  // derive a stable, purpose-specific signing key without exposing it to clients.
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl || databaseUrl.length < 32) {
-    throw new Error("Configura SESSION_SECRET (mínimo 32 caracteres) o verifica DATABASE_URL.");
-  }
-
+  // A stable signing key is derived from the server-only Postgres credential.
+  // This avoids a second mandatory Vercel setting while preserving signed,
+  // HttpOnly sessions. Rotating the database URL invalidates existing cookies.
+  const databaseUrl = getDatabaseConnectionString();
   return createHmac("sha256", databaseUrl)
     .update("NETO-CO/session-signing-key/v1")
     .digest();
@@ -61,7 +59,13 @@ export async function readSession(): Promise<AppSession | null> {
 
 export async function clearSession() {
   const store = await cookies();
-  store.set(COOKIE_NAME, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  store.set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export async function requireRole(role: AppSession["role"]) {

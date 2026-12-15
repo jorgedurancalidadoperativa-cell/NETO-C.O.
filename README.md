@@ -33,8 +33,8 @@ Aplicación web PWA independiente para Calidad Operativa. DEMIAN es el asistente
 
 Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las mismas variables en el entorno del proyecto:
 
-- `DATABASE_URL`: cadena privada de conexión Neon al proyecto `neto-co-calidad-operativa`, base `netoco`.
-- `SESSION_SECRET`: valor aleatorio de al menos 32 caracteres.
+- Conexión PostgreSQL privada al proyecto `neto-co-calidad-operativa`, base `netoco`. Se detecta `DATABASE_URL` y, como alternativas, `POSTGRES_URL`, `POSTGRES_PRISMA_URL`, `POSTGRES_PRISMA_URL_NON_POOLING`, `POSTGRES_URL_NON_POOLING`, `NEON_DATABASE_URL`, `NEON_POSTGRES_URL`, `NEON_URL`, `NETO_DATABASE_URL`, `PGDATABASE_URL`, `POSTGRES_CONNECTION_STRING` o `DATABASE_URL_UNPOOLED`.
+- `SESSION_SECRET`: valor aleatorio de al menos 32 caracteres. Si falta, el servidor deriva una clave firmada estable desde la conexión privada PostgreSQL; no se publica ni se incluye ningún secreto en el ZIP.
 - `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`: credenciales S3 de alcance limitado para el bucket privado Neon.
 - `STORAGE_BUCKET=netoco-documentos`.
 
@@ -82,7 +82,7 @@ La búsqueda actual es por metadatos y texto completo de documentos. La integrac
 
 - La ilustración principal de DEMIAN usa `public/images/demian-avatar.png`, un recorte cuadrado de rostro y torso, dentro de un contenedor circular con `overflow: hidden`; los avatares pequeños del chat conservan el recurso original.
 - El administrador reservado ingresa desde `/admin` únicamente con el número `01180069`; no se solicita contraseña ni correo.
-- La ruta administrativa valida el número contra `app_admins` y crea una sesión firmada con rol `admin`. Se conserva el control de intentos fallidos por IP.
+- La ruta administrativa valida el número contra `app_admins` y crea una sesión firmada con rol `admin`. No consulta ni modifica `login_attempts`; el acceso solo requiere lectura de la cuenta administrativa activa y la emisión de una cookie segura.
 - El acceso administrativo no depende de las columnas heredadas `email`, `password_hash` o `setup_pending`; así se evita que una configuración antigua de contraseña bloquee el acceso por número.
 - Los administradores se mantienen separados del padrón de colaboradores; el número `01180069` no se registra en `employees`.
 - **Seguridad:** el acceso por un solo número identifica la cuenta, pero no prueba por sí mismo la identidad de quien lo escribe. Debe mantenerse limitado al entorno y al uso que defina la organización.

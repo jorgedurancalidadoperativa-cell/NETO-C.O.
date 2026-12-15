@@ -72,7 +72,10 @@ export default function AdminPage() {
         body: JSON.stringify({ employeeNumber: adminLoginNumber }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "No se pudo validar el acceso.");
+      if (!response.ok) {
+        const diagnostic = typeof data.code === "string" ? ` [${data.code}]` : "";
+        throw new Error((data.error || "No se pudo validar el acceso.") + diagnostic);
+      }
       setAdmin(data.admin); await loadData();
     } catch (err) { setError(err instanceof Error ? err.message : "Error de acceso."); }
     finally { setBusy(false); }

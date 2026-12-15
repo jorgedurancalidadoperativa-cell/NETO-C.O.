@@ -1,14 +1,14 @@
-import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { createSession } from "@/lib/session";
-import { badRequest, serverError } from "@/lib/http";
+import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
 
 const ADMIN_EMPLOYEE_NUMBER = "01180069";
 
 export async function POST(request: NextRequest) {
+  let stage = "parse_request";
   try {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -30,27 +30,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    stage = "database_connection";
     const db = getDb();
-    const ip = (request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown")
-      .split(",")[0]
-      .trim();
-    const attemptKey = `admin:${createHash("sha256").update(ip).digest("hex")}`;
-
-    const attempts = await db`
-      SELECT blocked_until
-      FROM login_attempts
-      WHERE attempt_key = ${attemptKey}
-      LIMIT 1
-    `;
-    const blockedUntil = attempts[0]?.blocked_until;
-    if (blockedUntil && new Date(String(blockedUntil)).getTime() > Date.now()) {
-      return NextResponse.json(
-        { error: "Demasiados intentos. Espera 15 minutos y vuelve a intentar." },
-        { status: 429 },
-      );
-    }
-
     // This login intentionally does not depend on legacy email/password/setup columns.
+    stage = "admin_lookup";
     const rows = await db`
       SELECT id, employee_number, full_name
       FROM app_admins
@@ -60,34 +43,11 @@ export async function POST(request: NextRequest) {
     `;
 
     if (!rows.length) {
-      await db`
-        INSERT INTO login_attempts(attempt_key, attempt_count, window_started_at)
-        VALUES (${attemptKey}, 1, now())
-        ON CONFLICT(attempt_key) DO UPDATE SET
-          attempt_count = CASE
-            WHEN login_attempts.window_started_at < now() - interval '15 minutes' THEN 1
-            ELSE login_attempts.attempt_count + 1
-          END,
-          window_started_at = CASE
-            WHEN login_attempts.window_started_at < now() - interval '15 minutes' THEN now()
-            ELSE login_attempts.window_started_at
-          END,
-          blocked_until = CASE
-            WHEN (CASE
-              WHEN login_attempts.window_started_at < now() - interval '15 minutes' THEN 1
-              ELSE login_attempts.attempt_count + 1
-            END) >= 8 THEN now() + interval '15 minutes'
-            ELSE NULL
-          END,
-          updated_at = now()
-      `;
       return NextResponse.json(
         { error: "La cuenta administrativa 01180069 no está activa. Revisa el registro del administrador en la base de datos." },
         { status: 401 },
       );
     }
-
-    await db`DELETE FROM login_attempts WHERE attempt_key = ${attemptKey}`;
 
     const admin = rows[0] as {
       id: string;
@@ -95,6 +55,7 @@ export async function POST(request: NextRequest) {
       full_name: string;
     };
 
+    stage = "session_create";
     await createSession({
       sub: String(admin.id),
       role: "admin",
@@ -110,6 +71,14 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    return serverError(error);
+    // Keep database credentials and internal stack details in server logs only.
+    console.error(`[NETO C.O. admin login:${stage}]`, error);
+    return NextResponse.json(
+      {
+        error: "Ocurrió un error interno. Intenta nuevamente.",
+        code: `ADMIN_LOGIN_${stage.toUpperCase()}`,
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }
