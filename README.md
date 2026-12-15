@@ -8,29 +8,20 @@ Aplicación web PWA independiente para Calidad Operativa. DEMIAN es el asistente
 - Mensajes de DEMIAN: cristal azul rey neón `#145BFF`.
 - Mensajes del colaborador: cristal naranja neón `#FF7900`.
 - Acabado Liquid Glass con transparencias, desenfoque, reflejos y bordes luminosos.
-- Avatar principal de DEMIAN recortado para permanecer dentro de su círculo; los avatares del chat conservan la imagen original.
+- Personaje de DEMIAN incluido como recurso visual de la app.
 
 ## Stack
 
-- Node.js 26.x.
-- Next.js 15.5.29 / React 19.1.10.
+- Next.js 15.5.29 / React 19.1.10 (versiones con parches de seguridad aplicados).
 - Neon PostgreSQL para padrón, administración, catálogo documental y conversaciones.
 - Neon Object Storage con bucket privado `netoco-documentos` para archivos originales.
 - PWA instalable en Android, iPhone y escritorio.
 
-## Administración
-
-- `/admin` solicita exclusivamente el número de empleado autorizado.
-- El administrador actual es `01180069`, almacenado en `app_admins` y separado de `employees`.
-- No se solicita correo ni contraseña.
-- El acceso normal de colaboradores rechaza un número registrado como administrador.
-- La ruta heredada `/api/admin/setup` responde HTTP 410 para bloquear el registro antiguo con correo/contraseña.
-- El endpoint administrativo limita intentos fallidos por IP. El acceso solo por número es menos seguro que una autenticación con segundo factor; se recomienda protección adicional de `/admin` desde la plataforma.
-
-## Funcionalidad incluida
+## Funcionalidad incluida en esta primera base
 
 - Acceso de colaborador por número de empleado activo.
-- Panel administrativo para altas y bajas lógicas de colaboradores.
+- Panel administrativo con acceso por número de empleado reservado `01180069`.
+- Alta individual de colaboradores, actualización de datos por reimportación CSV y baja/reactivación de acceso.
 - Importación CSV de hasta 5,000 colaboradores por operación.
 - Carga de PDF, Word, Excel, PowerPoint, PNG, JPG, WEBP y TXT (máximo 25 MB).
 - Versionado: al publicar un documento con el mismo título y categoría, se conserva la versión anterior y la nueva queda como vigente.
@@ -40,30 +31,29 @@ Aplicación web PWA independiente para Calidad Operativa. DEMIAN es el asistente
 
 ## Variables de entorno
 
-Para ejecución local, copia `.env.example` a `.env.local` cuando el archivo de plantilla esté presente. Si tu copia del repositorio no incluye `.env.example`, crea `.env.local` con las variables indicadas abajo. **`.env.example` es documentación opcional y nunca es requisito para compilar o desplegar en Vercel.** En Vercel, configura estas variables en el entorno del proyecto:
+Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las mismas variables en el entorno del proyecto:
 
-- `DATABASE_URL`: cadena privada de conexión Neon a la base `netoco`.
+- `DATABASE_URL`: cadena privada de conexión Neon al proyecto `neto-co-calidad-operativa`, base `netoco`.
 - `SESSION_SECRET`: valor aleatorio de al menos 32 caracteres.
 - `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`: credenciales S3 de alcance limitado para el bucket privado Neon.
 - `STORAGE_BUCKET=netoco-documentos`.
 
-## Base de datos
+## Primer arranque
 
-Para una base nueva, ejecuta `db/schema.sql`. Para una base creada con la versión anterior, ejecuta `db/migrations/002_admin_number_only.sql`. La migración es idempotente y deja la cuenta administrativa `01180069` activa en `app_admins`.
-
-## Instalación y comprobación
-
-1. Usa Node.js `26.x` (`.nvmrc` y `engines.node` están fijados a esa versión).
-2. Instala dependencias con `npm install`.
-3. Ejecuta `npm audit`.
-4. Ejecuta `npm run verify`; incluye pruebas de acceso, control de imports/dependencias, TypeScript y build de producción.
+1. En un entorno con acceso al registro npm, instala dependencias con `npm install`; conserva `package-lock.json` en Git cuando esté generado.
+2. Ejecuta `npm audit` y corrige cualquier vulnerabilidad que reporte.
+3. Ejecuta `npm run verify`; este comando ejecuta primero `npm run typecheck` y después `npm run build`. No despliegues hasta que ambos terminen correctamente.
+4. Cada Pull Request y cada push a `main` ejecutan la misma validación mediante GitHub Actions (`.github/workflows/verify.yml`).
 5. Configura las variables de entorno descritas arriba.
 6. Ejecuta `npm run dev`.
-7. Los colaboradores ingresan desde `/` con su número activo; el administrador usa `/admin` con `01180069`.
+7. Abre `/admin` e ingresa únicamente el número de administrador `01180069`.
+8. Importa el padrón de colaboradores desde CSV. Encabezados requeridos: `numero_empleado,nombre_completo`. Opcionales: `region,tienda,puesto`.
+9. Carga los documentos y agrega descripciones y etiquetas para mejorar la búsqueda de DEMIAN.
+10. Los colaboradores ingresan desde `/` con su número de empleado activo.
 
-## Importación CSV
+## Verificación del padrón CSV
 
-Encabezados requeridos: `numero_empleado,nombre_completo`. Opcionales: `region,tienda,puesto`.
+Ejemplo:
 
 ```csv
 numero_empleado,nombre_completo,region,tienda,puesto
@@ -71,14 +61,28 @@ numero_empleado,nombre_completo,region,tienda,puesto
 100246,Carlos Pérez,Veracruz Sur,Potrerillo,Cajero
 ```
 
-## Compatibilidad y control de calidad
+## Corrección de compilación y control de calidad
 
-`bcryptjs` permanece en `dependencies` como salvaguarda temporal frente a una ruta heredada que todavía pudiera importarlo después de una sincronización parcial. La ruta actual `/api/admin/setup` devuelve HTTP 410 y no importa ese paquete. `scripts/check-admin-auth.cjs` verifica el contrato de acceso administrativo.
+- El cliente Neon se tipa explícitamente con `neon<false, false>` y se configura con `arrayMode: false` y `fullResults: false`. De este modo, las consultas devuelven filas como arreglos de objetos; el tipo no se ensancha a la unión que incluye `FullQueryResults`.
+- Las rutas de chat usan `getOrCreateConversationId()`: cada resultado SQL se conserva en una constante distinta y no se reasigna un resultado `SELECT` a una variable cuyo tipo se infiera de otra consulta `INSERT`.
+- Node queda fijado a la línea `26.x` en `package.json`, `.nvmrc` y GitHub Actions. `@types/node` está alineado a la rama 26. `.npmrc` usa `engine-strict=true`, y los scripts `preinstall`, `prebuild` y `verify` comprueban el runtime real y detienen instalación/compilación si no es Node 26. Vercel toma `engines.node` como prioridad frente a la selección del panel.
+- `npm run verify` ejecuta el chequeo de TypeScript y la compilación de producción; `prebuild` registra y valida el runtime `26.x` antes de compilar.
+- GitHub Actions ejecuta instalación, `npm audit --audit-level=high` y `npm run verify` en cada Pull Request hacia `main` y en cada push a `main`.
 
-Además, `scripts/check-build-integrity.cjs` analiza los imports estáticos del código con el parser de TypeScript. En `prebuild` vuelve a comprobar la política administrativa y exige que los paquetes externos estén declarados directamente en `package.json` y que TypeScript pueda resolverlos después de instalar dependencias. Así se detectan referencias sin paquete antes de iniciar webpack/Next.
+La revisión del despliegue detectó que una entrega anterior no había incorporado el cambio de tipado de Neon al repositorio que Vercel compiló. Esta entrega conserva la corrección de `src/lib/db.ts` y el uso de resultados independientes en `src/app/api/chat/route.ts`. El runtime está fijado ahora a Node.js `26.x` en `package.json`, `.nvmrc` y GitHub Actions. La instalación y compilación integrales aún deben ejecutarse en Vercel o en un runner con acceso al registro npm; el entorno local de esta sesión no pudo resolver `registry.npmjs.org` y no permitió instalar todas las dependencias. No se declara como aprobada una compilación que no se pudo ejecutar.
 
-GitHub Actions ejecuta Node 26, instalación, chequeo de imports, `npm audit`, pruebas, tipado y compilación. El workflow se incluye en `.github/workflows/verify.yml`.
+## Estado y límites
 
-**Lockfile:** la base recibida no contiene `package-lock.json`. No se generó aquí porque el entorno no pudo resolver `registry.npmjs.org`. Por ahora se usa `npm install`; cuando se genere `package-lock.json` desde un entorno con acceso al registro, debe versionarse y después cambiar el workflow y las instalaciones de despliegue a `npm ci` para fijar exactamente el árbol de dependencias.
+La base de datos Neon `netoco` y el bucket privado `netoco-documentos` ya fueron creados en la cuenta conectada. Proyecto Neon: `flat-water-49539434`; rama principal: `br-late-sound-beeod0zx`; endpoint S3: `https://br-late-sound-beeod0zx.storage.c-9.us-east-2.aws.neon.tech`. El frontend y las rutas API están preparados. La publicación en Vercel requiere permisos de creación de proyecto y configuración de variables secretas; la cuenta conectada rechazó la creación de un nuevo proyecto con HTTP 403. Por ello, esta carpeta contiene el código fuente y no debe confundirse con una app ya publicada.
 
-El aviso de npm `Unknown env config "cache-dir"` visto en un build anterior no causó el fallo de compilación; no está definido en el `.npmrc` del proyecto y debe corregirse en la configuración de entorno de Vercel si persiste.
+La búsqueda actual es por metadatos y texto completo de documentos. La integración de un modelo generativo de pago no está activada: DEMIAN entrega únicamente archivos encontrados en la biblioteca vigente.
+
+
+## Ajustes de interfaz y acceso administrativo
+
+- La ilustración principal de DEMIAN usa `public/images/demian-avatar.png`, un recorte cuadrado de rostro y torso, dentro de un contenedor circular con `overflow: hidden`; los avatares pequeños del chat conservan el recurso original.
+- El administrador reservado ingresa desde `/admin` únicamente con el número `01180069`; no se solicita contraseña ni correo.
+- La ruta administrativa valida el número contra `app_admins` y crea una sesión firmada con rol `admin`. Se conserva el control de intentos fallidos por IP.
+- El acceso administrativo no depende de las columnas heredadas `email`, `password_hash` o `setup_pending`; así se evita que una configuración antigua de contraseña bloquee el acceso por número.
+- Los administradores se mantienen separados del padrón de colaboradores; el número `01180069` no se registra en `employees`.
+- **Seguridad:** el acceso por un solo número identifica la cuenta, pero no prueba por sí mismo la identidad de quien lo escribe. Debe mantenerse limitado al entorno y al uso que defina la organización.

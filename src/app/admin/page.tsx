@@ -32,7 +32,6 @@ function parseCSV(text: string) {
 
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
-  const [hasAdmin, setHasAdmin] = useState(false);
   const [admin, setAdmin] = useState<{ name: string; employeeNumber?: string | null } | null>(null);
   const [adminLoginNumber, setAdminLoginNumber] = useState("01180069");
   const [error, setError] = useState("");
@@ -55,7 +54,6 @@ export default function AdminPage() {
   async function refreshStatus() {
     const response = await fetch("/api/admin/status", { cache: "no-store" });
     const data = await response.json();
-    setHasAdmin(Boolean(data.hasAdmin));
     if (data.authenticated) { setAdmin(data.admin); await loadData(); }
   }
   async function loadData() {
@@ -148,7 +146,7 @@ export default function AdminPage() {
             className="glass-input"
             type="text"
             value={adminLoginNumber}
-            onChange={e => setAdminLoginNumber(e.target.value.replace(/\s/g, ""))}
+            onChange={event => setAdminLoginNumber(event.target.value.replace(/\s/g, ""))}
             inputMode="numeric"
             pattern="[0-9]{5,32}"
             maxLength={32}
@@ -157,12 +155,11 @@ export default function AdminPage() {
             autoComplete="off"
           />
           {error && <div className="error-note">{error}</div>}
-          {!hasAdmin && <div className="error-note">No hay una cuenta administrativa activa. Contacta al responsable de NETO C.O.</div>}
-          <button className="primary-button blue-button" disabled={busy || !hasAdmin}>
+          <button className="primary-button blue-button" disabled={busy || !adminLoginNumber.trim()}>
             {busy ? <LoaderCircle className="spin" size={18}/> : <ShieldCheck size={18}/>} Entrar al panel
           </button>
         </form>
-        <small className="admin-warning">Acceso exclusivo para números registrados como administradores.</small>
+        <small className="admin-warning">Acceso exclusivo para el número de administrador autorizado.</small>
       </section>
     </main>
   );

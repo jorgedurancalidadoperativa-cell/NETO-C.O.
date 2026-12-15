@@ -2,7 +2,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS employees (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  employee_number varchar(32) NOT NULL,
+  employee_number varchar(32) NOT NULL UNIQUE,
   full_name varchar(180) NOT NULL,
   region varchar(120),
   store_or_area varchar(160),
@@ -15,8 +15,11 @@ CREATE INDEX IF NOT EXISTS employees_status_idx ON employees(status);
 
 CREATE TABLE IF NOT EXISTS app_admins (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  employee_number varchar(32) NOT NULL,
+  employee_number varchar(32),
+  email varchar(254) UNIQUE,
   full_name varchar(180) NOT NULL,
+  password_hash text NOT NULL,
+  setup_pending boolean NOT NULL DEFAULT false,
   status varchar(16) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()

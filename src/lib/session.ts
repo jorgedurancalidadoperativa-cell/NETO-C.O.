@@ -6,6 +6,7 @@ export type AppSession = {
   role: "employee" | "admin";
   name: string;
   employeeNumber?: string;
+  email?: string;
 };
 
 const COOKIE_NAME = "netoco_session";
