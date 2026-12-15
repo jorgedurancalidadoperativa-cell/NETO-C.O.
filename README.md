@@ -35,7 +35,6 @@ Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las
 
 - `DATABASE_URL`: cadena privada de conexión Neon al proyecto `neto-co-calidad-operativa`, base `netoco`.
 - `SESSION_SECRET`: valor aleatorio de al menos 32 caracteres.
-- `ADMIN_SETUP_KEY`: secreto de un solo uso para registrar el primer administrador. Después de crear la cuenta, cambia o elimina esta variable.
 - `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`: credenciales S3 de alcance limitado para el bucket privado Neon.
 - `STORAGE_BUCKET=netoco-documentos`.
 
@@ -43,11 +42,11 @@ Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las
 
 1. En un entorno con acceso al registro npm, instala dependencias con `npm install`; conserva `package-lock.json` en Git cuando esté generado.
 2. Ejecuta `npm audit` y corrige cualquier vulnerabilidad que reporte.
-3. Ejecuta `npm run verify`; este comando ejecuta primero `npm run typecheck` y después `npm run build`. No despliegues hasta que ambos terminen correctamente.
+3. Ejecuta `npm run verify`; comprueba Node 26, que el panel administrativo solo use número de empleado, los tipos y el build. No despliegues hasta que todo termine correctamente.
 4. Cada Pull Request y cada push a `main` ejecutan la misma validación mediante GitHub Actions (`.github/workflows/verify.yml`).
 5. Configura las variables de entorno descritas arriba.
 6. Ejecuta `npm run dev`.
-7. Abre `/admin` y crea el único administrador inicial usando `ADMIN_SETUP_KEY`.
+7. El administrador autorizado se provisiona directamente en `app_admins`; abre `/admin` e ingresa únicamente con su número de empleado.
 8. Importa el padrón de colaboradores desde CSV. Encabezados requeridos: `numero_empleado,nombre_completo`. Opcionales: `region,tienda,puesto`.
 9. Carga los documentos y agrega descripciones y etiquetas para mejorar la búsqueda de DEMIAN.
 10. Los colaboradores ingresan desde `/` con su número de empleado activo.
@@ -82,7 +81,13 @@ La búsqueda actual es por metadatos y texto completo de documentos. La integrac
 ## Ajustes de interfaz y acceso administrativo
 
 - La ilustración principal de DEMIAN usa `public/images/demian-avatar.png`, un recorte cuadrado de rostro y torso, dentro de un contenedor circular con `overflow: hidden`; los avatares pequeños del chat conservan el recurso original.
-- El primer administrador se activa desde `/admin` con número de empleado, nombre completo y contraseña de al menos 12 caracteres. El correo es opcional. El identificador reservado `01180069` aparece precargado en el formulario de configuración inicial.
-- El acceso administrativo acepta número de empleado o correo electrónico más contraseña. El número no basta por sí solo para entrar.
-- La tabla `app_admins` requiere la migración `db/migrations/001_admin_employee_number.sql` antes de desplegar estos cambios. Esta migración agrega `employee_number`, permite correo nulo, crea un índice único parcial y permite distinguir cuentas de configuración pendientes.
-- Los administradores se mantienen separados del padrón de colaboradores; su número no se registra automáticamente en `employees`. La cuenta reservada solo queda habilitada después de que el titular complete la configuración con `ADMIN_SETUP_KEY` y defina su contraseña.
+- El acceso administrativo es únicamente mediante número de empleado autorizado en `app_admins`; no solicita correo ni contraseña.
+- La cuenta administrativa reservada `01180069` está provisionada en la base y separada del padrón de colaboradores.
+- Las migraciones `001_admin_employee_number.sql` y `002_admin_number_only.sql` agregan el identificador administrativo y retiran los campos anteriores de correo, contraseña y configuración inicial.
+- Los administradores se mantienen separados del padrón de colaboradores; su número no se registra en `employees`. Solo los números previamente registrados en `app_admins` pueden entrar a `/admin`.
+
+## Acceso administrativo por número
+
+El panel `/admin` solicita únicamente el número de empleado. El endpoint valida que exista una cuenta activa con ese número en `app_admins`, aplica límite de intentos y crea una sesión HTTP-only. No hay campos ni columnas de correo o contraseña en el modelo administrativo. El número administrativo no debe existir en la tabla `employees`.
+
+**Advertencia de seguridad:** el número de empleado por sí solo no prueba la identidad. Cualquier persona que conozca un número administrador podría intentar entrar. Para operación real, restringe `/admin` mediante un control externo (por ejemplo, acceso privado/Vercel protection o red autorizada) aunque la aplicación no solicite contraseña.

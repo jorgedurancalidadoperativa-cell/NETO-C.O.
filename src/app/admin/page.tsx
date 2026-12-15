@@ -33,13 +33,8 @@ function parseCSV(text: string) {
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [hasAdmin, setHasAdmin] = useState(false);
-  const [admin, setAdmin] = useState<{ name: string; email?: string | null; employeeNumber?: string | null } | null>(null);
-  const [setupKey, setSetupKey] = useState("");
+  const [admin, setAdmin] = useState<{ name: string; employeeNumber?: string | null } | null>(null);
   const [adminEmployeeNumber, setAdminEmployeeNumber] = useState("01180069");
-  const [adminIdentifier, setAdminIdentifier] = useState("01180069");
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"documents" | "employees">("documents");
@@ -73,15 +68,15 @@ export default function AdminPage() {
   async function authSubmit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const endpoint = hasAdmin ? "/api/admin/login" : "/api/admin/setup";
-      const body = hasAdmin
-        ? { identifier: adminIdentifier, password }
-        : { setupKey, employeeNumber: adminEmployeeNumber, email: email || null, fullName, password };
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employeeNumber: adminEmployeeNumber }),
+      });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "No se pudo validar el acceso.");
+      if (!response.ok) throw new Error(data.error || "Número de empleado no autorizado.");
       setAdmin(data.admin); setHasAdmin(true); await loadData();
-    } catch (err) { setError(err instanceof Error ? err.message : "Error de acceso."); }
+    } catch (err) { setError(err instanceof Error ? err.message : "No se pudo validar el número de empleado."); }
     finally { setBusy(false); }
   }
 
@@ -144,16 +139,14 @@ export default function AdminPage() {
         <div className="admin-shield"><ShieldCheck size={25}/></div>
         <div className="brand-lockup"><span className="brand-neto">NETO</span><span className="brand-co">C.O.</span></div>
         <span className="brand-sub">PANEL DE ADMINISTRACIÓN</span>
-        <h1>{hasAdmin ? "Acceso administrativo" : "Configuración inicial"}</h1>
-        <p>{hasAdmin ? "Ingresa con tu cuenta de administrador." : "Crea la única cuenta administradora inicial de NETO C.O."}</p>
-        <form onSubmit={authSubmit} className="admin-auth-form">
-          {!hasAdmin && <><label className="field-label">Clave inicial de configuración</label><input className="glass-input" value={setupKey} onChange={e => setSetupKey(e.target.value)} required placeholder="Clave de configuración" autoComplete="off"/><label className="field-label">Número de empleado del administrador</label><input className="glass-input" value={adminEmployeeNumber} onChange={e => setAdminEmployeeNumber(e.target.value.replace(/\s/g, ""))} inputMode="numeric" pattern="[0-9]{5,32}" maxLength={32} required placeholder="01180069" autoComplete="off"/><label className="field-label">Nombre completo</label><input className="glass-input" value={fullName} onChange={e => setFullName(e.target.value)} required placeholder="Nombre del administrador"/><label className="field-label">Correo electrónico (opcional)</label><input className="glass-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="correo@empresa.com" autoComplete="email"/></>}
-          {hasAdmin && <><label className="field-label">Número de empleado o correo electrónico</label><input className="glass-input" type="text" value={adminIdentifier} onChange={e => setAdminIdentifier(e.target.value)} required placeholder="01180069" autoComplete="username"/></>}
-          <label className="field-label">{hasAdmin ? "Contraseña" : "Contraseña (mínimo 12 caracteres)"}</label><input className="glass-input" type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={hasAdmin ? 1 : 12} placeholder="••••••••••••" autoComplete={hasAdmin ? "current-password" : "new-password"}/>
+        <h1>Acceso administrativo</h1>
+        <p>Ingresa únicamente con tu número de empleado autorizado.</p>
+        {hasAdmin ? <form onSubmit={authSubmit} className="admin-auth-form">
+          <label className="field-label">Número de empleado</label>
+          <input className="glass-input" value={adminEmployeeNumber} onChange={e => setAdminEmployeeNumber(e.target.value.replace(/\s/g, "").slice(0, 32))} inputMode="numeric" pattern="[0-9]{5,32}" maxLength={32} required placeholder="01180069" autoComplete="off" aria-label="Número de empleado"/>
           {error && <div className="error-note">{error}</div>}
-          <button className="primary-button blue-button" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18}/> : <ShieldCheck size={18}/>} {hasAdmin ? "Entrar al panel" : "Crear administrador"}</button>
-        </form>
-        {!hasAdmin && <small className="admin-warning">La cuenta inicial se crea una sola vez. Conserva tu contraseña en un lugar seguro.</small>}
+          <button className="primary-button blue-button" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18}/> : <ShieldCheck size={18}/>} Entrar al panel</button>
+        </form> : <div className="error-note">No hay una cuenta administradora habilitada. El número debe ser registrado previamente en el sistema por el responsable técnico.</div>}
       </section>
     </main>
   );

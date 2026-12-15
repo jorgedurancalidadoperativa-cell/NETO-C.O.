@@ -5,5 +5,5 @@ export const runtime = "nodejs";
 export async function GET() {
   const session = await readSession();
   if (!session) return NextResponse.json({ authenticated: false });
-  return NextResponse.json({ authenticated: true, user: { id: session.sub, role: session.role, name: session.name, employeeNumber: session.employeeNumber, email: session.email } });
+  return NextResponse.json({ authenticated: true, user: { id: session.sub, role: session.role, name: session.name, employeeNumber: session.employeeNumber } });
 }
