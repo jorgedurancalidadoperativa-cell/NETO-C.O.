@@ -29,6 +29,15 @@ Aplicación web PWA independiente para Calidad Operativa. DEMIAN es el asistente
 - Descargas con enlaces firmados de corta duración; el bucket permanece privado.
 - Historial de conversación por colaborador. No se registra auditoría de descargas.
 
+
+## Inicio de sesión administrativo
+
+El acceso administrativo por el número reservado `01180069` se valida mediante la función `netoadmin` desplegada en Neon. La función usa la conexión PostgreSQL inyectada por Neon y devuelve una sesión Ed25519 de corta duración; Vercel no necesita `DATABASE_URL` para completar ese inicio de sesión. La clave privada nunca se almacena en el repositorio.
+
+El estado del despliegue y el código fuente de la función están en `infrastructure/NEON_ADMIN_AUTH_DEPLOYMENT.md` y `infrastructure/neon-functions/netoadmin/`.
+
+Las demás operaciones que consultan colaboradores, documentos, chat o almacenamiento siguen usando los servicios actuales de la aplicación y mantienen sus propias dependencias de entorno.
+
 ## Variables de entorno
 
 Copia `.env.example` a `.env.local` para ejecución local. En Vercel, agrega las mismas variables en el entorno del proyecto:

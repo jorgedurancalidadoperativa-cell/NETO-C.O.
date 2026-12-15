@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { createSession } from "@/lib/session";
 import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
 
 const ADMIN_EMPLOYEE_NUMBER = "01180069";
+const ADMIN_AUTH_FUNCTION_URL = "https://br-late-sound-beeod0zx-netoadmin.compute.c-9.us-east-2.aws.neon.tech/";
+const SESSION_COOKIE = "netoco_session";
 
 export async function POST(request: NextRequest) {
   let stage = "parse_request";
@@ -26,56 +26,49 @@ export async function POST(request: NextRequest) {
     if (employeeNumber !== ADMIN_EMPLOYEE_NUMBER) {
       return NextResponse.json(
         { error: "Número no autorizado para administración." },
-        { status: 401 },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
       );
     }
 
-    stage = "database_connection";
-    const db = getDb();
-    // This login intentionally does not depend on legacy email/password/setup columns.
-    stage = "admin_lookup";
-    const rows = await db`
-      SELECT id, employee_number, full_name
-      FROM app_admins
-      WHERE employee_number = ${ADMIN_EMPLOYEE_NUMBER}
-        AND status = 'active'
-      LIMIT 1
-    `;
+    stage = "neon_auth_function";
+    const upstream = await fetch(ADMIN_AUTH_FUNCTION_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeNumber }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await upstream.json().catch(() => null);
 
-    if (!rows.length) {
+    if (!upstream.ok) {
       return NextResponse.json(
-        { error: "La cuenta administrativa 01180069 no está activa. Revisa el registro del administrador en la base de datos." },
-        { status: 401 },
+        { error: result?.error || "Neon no pudo validar la cuenta administrativa." },
+        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
       );
     }
 
-    const admin = rows[0] as {
-      id: string;
-      employee_number: string;
-      full_name: string;
-    };
+    if (
+      !result?.ok ||
+      typeof result.token !== "string" ||
+      result.admin?.employeeNumber !== ADMIN_EMPLOYEE_NUMBER
+    ) {
+      throw new Error("La función de autenticación devolvió una respuesta incompleta.");
+    }
 
-    stage = "session_create";
-    await createSession({
-      sub: String(admin.id),
-      role: "admin",
-      name: String(admin.full_name),
-      employeeNumber: String(admin.employee_number),
+    const response = NextResponse.json({ ok: true, admin: result.admin });
+    response.cookies.set(SESSION_COOKIE, result.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 12,
     });
-
-    return NextResponse.json({
-      ok: true,
-      admin: {
-        name: String(admin.full_name),
-        employeeNumber: String(admin.employee_number),
-      },
-    });
+    return response;
   } catch (error) {
-    // Keep database credentials and internal stack details in server logs only.
     console.error(`[NETO C.O. admin login:${stage}]`, error);
     return NextResponse.json(
       {
-        error: "Ocurrió un error interno. Intenta nuevamente.",
+        error: "No se pudo completar el inicio de sesión administrativo.",
         code: `ADMIN_LOGIN_${stage.toUpperCase()}`,
       },
       { status: 500, headers: { "Cache-Control": "no-store" } },
