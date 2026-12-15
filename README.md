@@ -66,9 +66,9 @@ numero_empleado,nombre_completo,region,tienda,puesto
 
 - El cliente Neon se tipa explícitamente con `neon<false, false>` y se configura con `arrayMode: false` y `fullResults: false`. De este modo, las consultas devuelven filas como arreglos de objetos; el tipo no se ensancha a la unión que incluye `FullQueryResults`.
 - Las rutas de chat usan `getOrCreateConversationId()`: cada resultado SQL se conserva en una constante distinta y no se reasigna un resultado `SELECT` a una variable cuyo tipo se infiera de otra consulta `INSERT`.
-- Node queda fijado a la línea `26.x` en `package.json`, `.nvmrc` y GitHub Actions. `@types/node` está alineado a la rama 26. El script `prebuild` comprueba la versión real y detiene el build si no es Node 26. Vercel toma `engines.node` como prioridad frente a la selección del panel.
+- Node queda fijado a la línea `26.x` en `package.json`, `.nvmrc` y GitHub Actions. `@types/node` está alineado a la rama 26. `.npmrc` usa `engine-strict=true`, y los scripts `preinstall`, `prebuild` y `verify` comprueban el runtime real y detienen instalación/compilación si no es Node 26. Vercel toma `engines.node` como prioridad frente a la selección del panel.
 - `npm run verify` ejecuta el chequeo de TypeScript y la compilación de producción; `prebuild` registra y valida el runtime `26.x` antes de compilar.
-- GitHub Actions ejecuta `npm run verify` en cada Pull Request hacia `main` y en cada push a `main`.
+- GitHub Actions ejecuta instalación, `npm audit --audit-level=high` y `npm run verify` en cada Pull Request hacia `main` y en cada push a `main`.
 
 La revisión del despliegue detectó que una entrega anterior no había incorporado el cambio de tipado de Neon al repositorio que Vercel compiló. Esta entrega conserva la corrección de `src/lib/db.ts` y el uso de resultados independientes en `src/app/api/chat/route.ts`. El runtime está fijado ahora a Node.js `26.x` en `package.json`, `.nvmrc` y GitHub Actions. La instalación y compilación integrales aún deben ejecutarse en Vercel o en un runner con acceso al registro npm; el entorno local de esta sesión no pudo resolver `registry.npmjs.org` y no permitió instalar todas las dependencias. No se declara como aprobada una compilación que no se pudo ejecutar.
 

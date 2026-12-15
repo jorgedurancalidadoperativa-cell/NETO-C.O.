@@ -7,11 +7,12 @@
   },
   "scripts": {
     "dev": "next dev",
+    "preinstall": "node scripts/assert-node-version.cjs",
     "prebuild": "node scripts/assert-node-version.cjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run typecheck && npm run build"
+    "verify": "node scripts/assert-node-version.cjs && npm run typecheck && npm run build"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",
